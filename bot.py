@@ -7,8 +7,8 @@ import requests
 app = Flask(__name__)
 
 # ضع هنا توكن البوت الخاص بك فقط
-TELEGRAM_BOT_TOKEN = "8971975829:AAF59sLD7tFYjOxbRjGSkEV2SOG3Shy2rtI"
-TELEGRAM_API_URL = f"https://api.telegram.org/bot{8971975829:AAF59sLD7tFYjOxbRjGSkEV2SOG3Shy2rtI}"
+TELEGRAM_BOT_TOKEN = "8961743139:AAHdZDD-bhYCqpKa_gZqU3TwzdtQpMqNf5Y"
+TELEGRAM_API_URL = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}"
 
 
 def send_message(chat_id, text):
