@@ -94,8 +94,17 @@ def telegram_webhook():
   return jsonify({"status": "ok"}), 200
 
 
+# ضع التوكن الخاص بك هنا لكي يتم ربط الويب هوك تلقائياً عند التشغيل
+TELEGRAM_BOT_TOKEN = "8961743139:AAHdZDD-bhYCqpKa_gZqU3TwzdtQpMqNf5Y"
+WEBHOOK_URL = "https://telegram-bot2-2-r1kk.onrender.com/webhook"
+
+# أمر الربط التلقائي
+import requests
+requests.get(f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/setWebhook?url={WEBHOOK_URL}")
+
 import os
 
 if __name__ == "__main__":
   port = int(os.environ.get("PORT", 5000))
   app.run(host="0.0.0.0", port=port)
+
