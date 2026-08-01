@@ -1,44 +1,98 @@
-from telegram import Update
-from telegram.ext import Application, CommandHandler, ContextTypes
-import json
-import os
+from datetime import datetime
+import threading
+import time
+from flask import Flask, request, jsonify
+import requests
 
-TOKEN = "8971975829:AAF59sLD7tFYjOxbRjGSkEV2SOG3Shy2rtI"
-DB = "watchlist.json"
+app = Flask(__name__)
 
-def load():
-    if not os.path.exists(DB):
-        return []
-    with open(DB, "r") as f:
-        return json.load(f)
+# ضع هنا توكن البوت الخاص بك فقط
+TELEGRAM_BOT_TOKEN = "8971975829:AAF59sLD7tFYjOxbRjGSkEV2SOG3Shy2rtI"
+TELEGRAM_API_URL = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}"
 
-def save(data):
-    with open(DB, "w") as f:
-        json.dump(data, f)
 
-async def watch(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not context.args:
-        await update.message.reply_text("استخدم: /watch اسم")
-        return
+def send_message(chat_id, text):
+  url = f"{TELEGRAM_API_URL}/sendMessage"
+  payload = {"chat_id": chat_id, "text": text, "parse_mode": "Markdown"}
+  requests.post(url, json=payload)
 
-    item = context.args[0]
-    data = load()
 
-    if item not in data:
-        data.append(item)
-        save(data)
+# دالة مراقبة الحساب في الخلفية
+def monitor_account(username, chat_id):
+  instagram_url = f"https://www.instagram.com/{username}/"
 
-    await update.message.reply_text(f"تمت إضافة: {item}")
+  headers = {
+      "User-Agent": (
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,"
+          " like Gecko) Chrome/115.0.0.0 Safari/537.36"
+      )
+  }
 
-async def list_items(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    data = load()
-    if not data:
-        await update.message.reply_text("لا توجد عناصر.")
-    else:
-        await update.message.reply_text("\n".join(data))
+  print(f"بدء مراقبة الحساب: {instagram_url}")
 
-app = Application.builder().token(TOKEN).build()
-app.add_handler(CommandHandler("watch", watch))
-app.add_handler(CommandHandler("list", list_items))
+  while True:
+    try:
+      response = requests.get(instagram_url, headers=headers)
 
-app.run_polling()
+      # إذا عاد الحساب وأصبح الرد 200 ولم تظهر صفحة الحذف
+      if response.status_code == 200:
+        if (
+            "The link you followed may be broken" not in response.text
+            and "Sorry, this page isn't available." not in response.text
+        ):
+          current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+          message = f"Unbaand: {username} : مع التاريخ {current_time}"
+
+          # إرسال الإشعار إلى نفس الشات الذي أرسل الأمر
+          send_message(chat_id, message)
+          print(f"تم اكتشاف عودة الحساب وتم إرسال الإشعار: {username}")
+          break  # إيقاف المراقبة بعد عودة الحساب
+    except Exception as e:
+      print(f"خطأ أثناء فحص الحساب {username}: {e}")
+
+    # الانتظار لمدة 5 دقائق (300 ثانية) قبل إعادة الفحص لتجنب الحظر
+    time.sleep(300)
+
+
+# مسار استقبال رسائل البوت (Webhook)
+@app.route("/webhook", methods=["POST"])
+def telegram_webhook():
+  update = request.json
+
+  if "message" in update:
+    chat_id = update["message"]["chat"]["id"]
+    text = update["message"].get("text", "")
+
+    # عند إرسال أمر /add username
+    if text.startswith("/add"):
+      parts = text.split(" ")
+      if len(parts) > 1:
+        # استخراج اليوزر وتنظيفه من علامة @ إن وجدت
+        username = parts[1].strip().replace("@", "")
+        instagram_url = f"https://www.instagram.com/{username}/"
+
+        reply_message = (
+            f"✅ تم إضافة الحساب بنجاح!\n🔗 رابط المراقبة:"
+            f" `{instagram_url}`\n⏳ سيتم إعلامك فور عودته."
+        )
+
+        # تشغيل المراقبة في خلفية السيرفر مع تمرير الـ chat_id الخاص بك تلقائياً
+        thread = threading.Thread(
+            target=monitor_account, args=(username, chat_id)
+        )
+        thread.daemon = True
+        thread.start()
+
+      else:
+        reply_message = (
+            "⚠️ الرجاء كتابة اليوزر بشكل صحيح بعد الأمر، هكذا:\n`/add"
+            " username`"
+        )
+
+      send_message(chat_id, reply_message)
+
+  return jsonify({"status": "ok"}), 200
+
+
+if __name__ == "__main__":
+  app.run(host="0.0.0.0", port=5000)
