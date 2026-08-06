@@ -85,6 +85,10 @@ TELEGRAM_BOT_TOKEN = "8608087416:AAH5rBDLZnekav44B4iWu_Ubn_zgjQ66eZ8"
 WEBHOOK_URL = "https://telegram-bot2-2-r1kk.onrender.com/webhook"
 
     
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port)
+    import os
+
+if __name__ == "__main__":
+  port = int(os.environ.get("PORT", 5000))
+  app.run(host="0.0.0.0", port=port)
+
   
